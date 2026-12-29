@@ -875,16 +875,127 @@ function ribbonSvg(d: string, g: RibbonGradient): string {
   );
 }
 
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  const n = Number.parseInt(full, 16);
+  if (!Number.isFinite(n)) return [139, 92, 246];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function mixHex(hex: string, target: [number, number, number], amount: number): string {
+  const [r, g, b] = parseHexRgb(hex);
+  const mr = Math.round(r + (target[0] - r) * amount);
+  const mg = Math.round(g + (target[1] - g) * amount);
+  const mb = Math.round(b + (target[2] - b) * amount);
+  return `#${mr.toString(16).padStart(2, '0')}${mg.toString(16).padStart(2, '0')}${mb.toString(16).padStart(2, '0')}`;
+}
+
+function svgFinishStyle(
+  finish: NonNullable<RenderOptions['finish']> | undefined,
+  color: string,
+): { defs: string; fill: string; extraAttrs: string; eyeColor?: string } {
+  if (!finish || finish === 'flat') {
+    return { defs: '', fill: color, extraAttrs: '' };
+  }
+  const hi = mixHex(color, [255, 255, 255], 0.52);
+  const pale = mixHex(color, [255, 255, 255], 0.62);
+  const mid = mixHex(color, [255, 255, 255], 0.22);
+  const deep = mixHex(color, [12, 10, 20], 0.44);
+  const inkLine = mixHex(color, [16, 14, 24], 0.62);
+
+  switch (finish) {
+    case 'drawn':
+      return {
+        defs:
+          `<linearGradient id="oba-finish" x1="15%" y1="10%" x2="85%" y2="90%">` +
+          `<stop offset="0%" stop-color="${pale}"/>` +
+          `<stop offset="100%" stop-color="${mixHex(color, [255, 255, 255], 0.34)}"/>` +
+          `</linearGradient>`,
+        fill: 'url(#oba-finish)',
+        extraAttrs: ` stroke="${inkLine}" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke fill"`,
+        eyeColor: inkLine,
+      };
+    case 'glass':
+      return {
+        defs:
+          `<linearGradient id="oba-finish" x1="18%" y1="8%" x2="84%" y2="92%">` +
+          `<stop offset="0%" stop-color="${mixHex(color, [255, 255, 255], 0.78)}" stop-opacity="0.88"/>` +
+          `<stop offset="32%" stop-color="${mid}" stop-opacity="0.54"/>` +
+          `<stop offset="72%" stop-color="${deep}" stop-opacity="0.62"/>` +
+          `<stop offset="100%" stop-color="${hi}" stop-opacity="0.82"/>` +
+          `</linearGradient>`,
+        fill: 'url(#oba-finish)',
+        extraAttrs: ` stroke="${mixHex(color, [255, 255, 255], 0.82)}" stroke-width="1.6" stroke-opacity="0.72" stroke-linejoin="round"`,
+      };
+    case 'metallic':
+      return {
+        defs:
+          `<linearGradient id="oba-finish" x1="14%" y1="6%" x2="86%" y2="94%">` +
+          `<stop offset="0%" stop-color="${mixHex(color, [255, 255, 255], 0.72)}"/>` +
+          `<stop offset="28%" stop-color="${color}"/>` +
+          `<stop offset="52%" stop-color="${mixHex(color, [255, 255, 255], 0.56)}"/>` +
+          `<stop offset="78%" stop-color="${mixHex(color, [10, 10, 16], 0.58)}"/>` +
+          `<stop offset="100%" stop-color="${mid}"/>` +
+          `</linearGradient>`,
+        fill: 'url(#oba-finish)',
+        extraAttrs: ` stroke="${hi}" stroke-width="0.9" stroke-opacity="0.45"`,
+      };
+    case 'holographic':
+      return {
+        defs:
+          `<linearGradient id="oba-finish" x1="10%" y1="10%" x2="90%" y2="90%">` +
+          `<stop offset="0%" stop-color="#c4b5fd"/>` +
+          `<stop offset="28%" stop-color="${mixHex(color, [125, 211, 252], 0.45)}"/>` +
+          `<stop offset="58%" stop-color="${mixHex(color, [244, 114, 182], 0.45)}"/>` +
+          `<stop offset="82%" stop-color="${mixHex(color, [110, 231, 183], 0.42)}"/>` +
+          `<stop offset="100%" stop-color="#e9d5ff"/>` +
+          `</linearGradient>`,
+        fill: 'url(#oba-finish)',
+        extraAttrs: ` stroke="#f5f3ff" stroke-width="1.2" stroke-opacity="0.55"`,
+      };
+    case 'matte':
+      return {
+        defs:
+          `<linearGradient id="oba-finish" x1="20%" y1="12%" x2="82%" y2="88%">` +
+          `<stop offset="0%" stop-color="${mixHex(color, [255, 255, 255], 0.14)}"/>` +
+          `<stop offset="60%" stop-color="${color}"/>` +
+          `<stop offset="100%" stop-color="${mixHex(color, [16, 14, 22], 0.34)}"/>` +
+          `</linearGradient>`,
+        fill: 'url(#oba-finish)',
+        extraAttrs: '',
+      };
+    case 'fluffy':
+    case 'smooth':
+    default:
+      return {
+        defs:
+          `<radialGradient id="oba-finish" cx="35%" cy="28%" r="72%">` +
+          `<stop offset="0%" stop-color="${mixHex(color, [255, 255, 255], 0.30)}"/>` +
+          `<stop offset="52%" stop-color="${color}"/>` +
+          `<stop offset="100%" stop-color="${deep}"/>` +
+          `</radialGradient>`,
+        fill: 'url(#oba-finish)',
+        extraAttrs: '',
+      };
+  }
+}
+
 /** Render a definition to a standalone SVG string. Throws if the definition is invalid. */
 export function renderAvatarSvg(definition: AvatarDefinition, options: RenderOptions = {}): string {
   const frame = avatarFrame(definition, options);
+  const finish = svgFinishStyle(options.finish, frame.color);
+  const eyeInk = finish.eyeColor ?? frame.ink;
   // A mark's outline is the host's own text: it is escaped. Every other path is serialized from numbers.
-  const defsMarkup = frame.paths.map((d) => `<path id="${d.id}" d="${esc(d.d)}"${d.evenOdd ? ' fill-rule="evenodd"' : ''}/>`).join('');
+  const defsMarkup =
+    finish.defs +
+    frame.paths.map((d) => `<path id="${d.id}" d="${esc(d.d)}"${d.evenOdd ? ' fill-rule="evenodd"' : ''}/>`).join('');
+  const resetStroke = finish.extraAttrs ? ' stroke="none"' : '';
   const body = frame.shapes
     .map((s) =>
-      s.kind === 'slice' ? `<use href="#${s.path}" transform="${mat(s.matrix)}"/>`
-      : s.kind === 'eye' ? `<g transform="${mat(s.matrix)}">${eyeSvg(s.mark, frame.ink)}</g>`
-      : `<g transform="${mat(s.matrix)}">${ribbonSvg(s.d, s.gradient)}</g>`,
+      s.kind === 'slice' ? `<use href="#${s.path}" transform="${mat(s.matrix)}"${finish.extraAttrs}/>`
+      : s.kind === 'eye' ? `<g transform="${mat(s.matrix)}"${resetStroke}>${eyeSvg(s.mark, eyeInk)}</g>`
+      : `<g transform="${mat(s.matrix)}"${resetStroke}>${ribbonSvg(s.d, s.gradient)}</g>`,
     )
     .join('');
   const size = Number.isFinite(options.size) && (options.size as number) > 0 ? f(clamp(options.size as number, 8, 4096)) : null;
@@ -895,7 +1006,7 @@ export function renderAvatarSvg(definition: AvatarDefinition, options: RenderOpt
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"${dims} role="img" aria-label="${label}" overflow="visible">` +
     `<title>${label}</title>` +
     `<defs>${defsMarkup}</defs>` +
-    `<g transform="${mat(frame.root)}" fill="${frame.color}">` +
+    `<g transform="${mat(frame.root)}" fill="${finish.fill}">` +
     body +
     `</g></svg>`
   );

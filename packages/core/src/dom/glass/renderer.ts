@@ -36,7 +36,7 @@ const isCapsule = (shape: GlassShape): shape is Capsule => 'radius' in shape;
 const MAX_PIXELS = 1024;
 const MIN_PIXELS = 32;
 /** 3D SDF grid dimensions (Z stores z >= 0 with 1 ghost slice at -stepZ for exact C1 equator symmetry). */
-const GRID_HI = { xy: 104, z: 36 };
+const GRID_HI = { xy: 80, z: 28 };
 const GRID_LO = { xy: 48, z: 18 };
 const VOL_PAD = 4.5;
 const GLASS_REACH = 4;

@@ -113,6 +113,8 @@ export interface RenderOptions {
   motionBlend?: AvatarMotionBlend;
   /** Freeze body motion, blinking, ribbons and marks at a calm pose; gaze still applies. */
   reducedMotion?: boolean;
+  /** Optional SVG finish approximation for server-side / email / mobile renders (default 'flat'). */
+  finish?: 'flat' | 'smooth' | 'matte' | 'fluffy' | 'glass' | 'drawn' | 'metallic' | 'holographic';
 }
 
 export type ValidationResult =

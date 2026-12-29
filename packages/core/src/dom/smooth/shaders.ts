@@ -86,6 +86,7 @@ uniform vec3 color, ink;
 uniform mat3 view;
 uniform float sheen; // 1 satin, 0 matte and grained
 uniform float drawn, edge;
+uniform int finishMode; // 0 smooth/matte, 1 drawn, 2 metallic, 3 holographic
 uniform vec3 pivot, extent;
 in vec3 P, N, V;
 out vec4 result;
@@ -171,34 +172,77 @@ void main() {
   vec3 local;
   float d = socketDistance(P, normalize(V), uv, local);
 
-  // Light in linear color. The shaded side keeps its hue and deepens, as a soft, slightly
-  // translucent solid does, where plain black shading would turn it grey.
-  vec3 tint = pow(color, vec3(2.2));
-  vec3 deep = pow(tint, vec3(1.22)) * .50;
-  vec3 body = mix(deep, tint * 1.04, lit);
-  // Sky fill from above, and a little bounce from below.
-  body += tint * (.07 * clamp(-n.y, 0., 1.) + .035 * clamp(n.y, 0., 1.));
+  vec3 base;
+  if (finishMode == 2) {
+    // Anodized metallic / chrome statuette finish: high Fresnel reflection tinted by body hue.
+    vec3 tint = pow(color, vec3(2.2));
+    vec3 metalF0 = mix(vec3(0.58), clamp(tint * 1.18 + vec3(0.06), 0., 1.), 0.78);
+    vec3 r = reflect(vec3(0., 0., -1.), n);
+    float up = smoothstep(0.95, -0.85, r.y);
+    // Crisp studio reflection bands (horizon strip + upper key softbox + rim bounce)
+    float horizon = exp(-pow((r.y + 0.08) * 3.8, 2.0));
+    float keyBand = pow(max(0., dot(r, normalize(vec3(-0.55, -0.70, -0.45)))), 14.0);
+    float rimBand = pow(max(0., dot(r, normalize(vec3(0.75, -0.35, -0.56)))), 10.0);
+    float env = 0.14 + 0.34 * up + 0.42 * horizon + 1.45 * keyBand + 0.72 * rimBand;
+    float cosTheta = clamp(n.z, 0., 1.);
+    vec3 fres = metalF0 + (vec3(1.) - metalF0) * pow(1. - cosTheta, 5.0);
+    vec3 body = metalF0 * (0.20 + 0.65 * env) + fres * (0.55 * keyBand + 0.32 * rimBand + 0.18 * horizon);
+    float crease = 1. - smoothstep(-.10, 1.7, d);
+    float contact = 1. - smoothstep(-.04, .42, d);
+    body *= (1. - .36 * crease) * (1. - .32 * contact);
+    // Gentle filmic shoulder so bright chrome stays lustrous without clipping harshly
+    body = body / (vec3(1.) + body * 0.38);
+    base = pow(clamp(body, 0., 1.), vec3(1. / 2.2));
+  } else if (finishMode == 3) {
+    // Pearlescent holographic thin-film interference over the tinted body.
+    vec3 tint = pow(color, vec3(2.2));
+    float cosTheta = clamp(n.z, 0., 1.);
+    float fresnel = pow(1. - cosTheta, 2.3);
+    float angleShift = dot(n.xy, vec2(0.55, -0.75)) * 0.55;
+    float phase = 1.35 * (1. - cosTheta) + angleShift + 0.12 * sin(P.x * 0.06 + P.y * 0.05);
+    vec3 spectrum = 0.5 + 0.5 * cos(6.28318 * (phase + vec3(0.0, 0.33, 0.67)));
+    vec3 deep = mix(tint * 0.32, vec3(0.08, 0.07, 0.14), 0.35);
+    vec3 body = mix(deep, mix(tint, spectrum, 0.56), 0.35 + 0.65 * lit);
+    body += spectrum * (0.55 * fresnel + 0.18 * lit);
+    float ndh = max(0., dot(n, normalize(light + vec3(0., 0., 1.))));
+    vec3 spec = mix(vec3(1.), spectrum, 0.45) * (0.34 * pow(ndh, 24.) + 0.28 * pow(ndh, 90.));
+    float crease = 1. - smoothstep(-.10, 1.7, d);
+    float contact = 1. - smoothstep(-.04, .42, d);
+    body *= (1. - .30 * crease) * (1. - .28 * contact);
+    spec *= 1. - crease;
+    vec3 col = body + spec;
+    col = col / (vec3(1.) + col * 0.30);
+    base = pow(clamp(col, 0., 1.), vec3(1. / 2.2));
+  } else {
+    // Light in linear color. The shaded side keeps its hue and deepens, as a soft, slightly
+    // translucent solid does, where plain black shading would turn it grey.
+    vec3 tint = pow(color, vec3(2.2));
+    vec3 deep = pow(tint, vec3(1.22)) * .50;
+    vec3 body = mix(deep, tint * 1.04, lit);
+    // Sky fill from above, and a little bounce from below.
+    body += tint * (.07 * clamp(-n.y, 0., 1.) + .035 * clamp(n.y, 0., 1.));
 
-  // A soft light behind the right shoulder catches the silhouette.
-  float fresnel = pow(1. - clamp(n.z, 0., 1.), 2.6);
-  float backlit = smoothstep(-.25, .80, dot(n.xy, vec2(.66, -.75)));
-  body += mix(tint, vec3(1.), .30) * .34 * fresnel * backlit;
-  // The far edge falls off, which rounds the form.
-  body *= 1. - .22 * fresnel * (1. - backlit);
+    // A soft light behind the right shoulder catches the silhouette.
+    float fresnel = pow(1. - clamp(n.z, 0., 1.), 2.6);
+    float backlit = smoothstep(-.25, .80, dot(n.xy, vec2(.66, -.75)));
+    body += mix(tint, vec3(1.), .30) * .34 * fresnel * backlit;
+    // The far edge falls off, which rounds the form.
+    body *= 1. - .22 * fresnel * (1. - backlit);
 
-  // A satin finish: one broad, soft highlight with a small brighter core.
-  float ndh = max(0., dot(n, normalize(light + vec3(0., 0., 1.))));
-  float highlight = sheen * (.15 * pow(ndh, 14.) + .11 * pow(ndh, 64.)) + matte * .05 * pow(ndh, 5.);
-  // A matte surface is a touch chalkier, and its grain shows as light and dark flecks.
-  body = mix(body, body * (1. + .16 * grain(P * 1.7 + 3.)) + tint * .02, matte);
+    // A satin finish: one broad, soft highlight with a small brighter core.
+    float ndh = max(0., dot(n, normalize(light + vec3(0., 0., 1.))));
+    float highlight = sheen * (.15 * pow(ndh, 14.) + .11 * pow(ndh, 64.)) + matte * .05 * pow(ndh, 5.);
+    // A matte surface is a touch chalkier, and its grain shows as light and dark flecks.
+    body = mix(body, body * (1. + .16 * grain(P * 1.7 + 3.)) + tint * .02, matte);
 
-  // The dimple around an eye is shaded, most where it meets the bead.
-  float crease = 1. - smoothstep(-.10, 1.7, d);
-  float contact = 1. - smoothstep(-.04, .42, d);
-  body *= (1. - .30 * crease) * (1. - .26 * contact);
-  highlight *= 1. - crease;
+    // The dimple around an eye is shaded, most where it meets the bead.
+    float crease = 1. - smoothstep(-.10, 1.7, d);
+    float contact = 1. - smoothstep(-.04, .42, d);
+    body *= (1. - .30 * crease) * (1. - .26 * contact);
+    highlight *= 1. - crease;
 
-  vec3 base = pow(clamp(body + highlight, 0., 1.), vec3(1. / 2.2));
+    base = pow(clamp(body + highlight, 0., 1.), vec3(1. / 2.2));
+  }
 
   if (d < 3.7) {
     // The eye: a glossy bead in the dimple.
