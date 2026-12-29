@@ -1,0 +1,1 @@
+{"version":3,"file":"matte.js","sourceRoot":"","sources":["../../../src/dom/materials/matte.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,YAAY,EAAE,MAAM,uBAAuB,CAAC;AAGrD,uHAAuH;AACvH,MAAM,CAAC,MAAM,KAAK,GAAmB;IACnC,EAAE,EAAE,OAAO;IACX,MAAM,EAAE,CAAC;IACT,MAAM,EAAE,CAAC,GAAG,IAAI,EAAE,EAAE,CAAC,YAAY,CAAC,GAAG,IAAI,EAAE,CAAC,CAAC;CAC9C,CAAC"}
