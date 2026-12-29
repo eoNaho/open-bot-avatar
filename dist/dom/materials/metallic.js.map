@@ -1,0 +1,1 @@
+{"version":3,"file":"metallic.js","sourceRoot":"","sources":["../../../src/dom/materials/metallic.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,YAAY,EAAE,MAAM,uBAAuB,CAAC;AAGrD,wHAAwH;AACxH,MAAM,CAAC,MAAM,QAAQ,GAAmB;IACtC,EAAE,EAAE,UAAU;IACd,MAAM,EAAE,CAAC;IACT,MAAM,EAAE,CAAC,GAAG,IAAI,EAAE,EAAE,CAAC,YAAY,CAAC,GAAG,IAAI,EAAE,UAAU,CAAC;CACvD,CAAC"}

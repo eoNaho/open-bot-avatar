@@ -1,0 +1,1 @@
+{"version":3,"file":"holographic.js","sourceRoot":"","sources":["../../../src/dom/materials/holographic.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,YAAY,EAAE,MAAM,uBAAuB,CAAC;AAGrD,qHAAqH;AACrH,MAAM,CAAC,MAAM,WAAW,GAAmB;IACzC,EAAE,EAAE,aAAa;IACjB,MAAM,EAAE,CAAC;IACT,MAAM,EAAE,CAAC,GAAG,IAAI,EAAE,EAAE,CAAC,YAAY,CAAC,GAAG,IAAI,EAAE,aAAa,CAAC;CAC1D,CAAC"}
