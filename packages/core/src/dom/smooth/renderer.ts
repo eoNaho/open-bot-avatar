@@ -181,7 +181,6 @@ function createRenderer(onContextRestored: () => void): Renderer | null {
   gl.uniform1i(uniform('eyeField'), 0);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
-  gl.enable(gl.SCISSOR_TEST);
   // The surface is closed: what faces away is behind what faces the viewer.
   gl.enable(gl.CULL_FACE);
   // The image's y runs down, which turns the mesh's winding around.
@@ -367,7 +366,6 @@ function createRenderer(onContextRestored: () => void): Renderer | null {
     gl.uniformMatrix3fv(u.view, false, [view.cY, view.sY * view.sP, -view.sY * view.cP, 0, view.cP, view.sP, view.sY, -view.cY * view.sP, view.facing]);
 
     gl.viewport(0, 0, pixels, pixels);
-    gl.scissor(0, 0, pixels, pixels);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const { vertexArray, coarse, fine } = surfaceOf(shape, geometry, cell);
     const body = scale >= FINE_SOCKETS ? fine : coarse;
